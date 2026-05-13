@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Loop any embeddable YouTube song or video forever. Optional start and end points, shareable links, no account needed." />
+    <title>Infinite YouTube Song Looper</title>
+    <style>
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #0d0f16;
+  color: #f7f7fb;
+  --card: rgba(255, 255, 255, 0.07);
+  --card-strong: rgba(255, 255, 255, 0.11);
+  --line: rgba(255, 255, 255, 0.16);
+  --muted: #b7b9c8;
+  --accent: #ff4d67;
+  --accent-2: #8b5cf6;
+  --success: #67e8a5;
+  --warning: #ffd166;
+  --danger: #ff7b7b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(255, 77, 103, 0.22), transparent 35rem),
+    radial-gradient(circle at top right, rgba(139, 92, 246, 0.18), transparent 32rem),
+    #0d0f16;
+}
+
+button, input { font: inherit; }
+
+.shell {
+  width: min(1040px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 48px 0 64px;
+}
+
+.hero {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8e8f2;
+  border-radius: 999px;
+  padding: 8px 14px;
+  margin-bottom: 18px;
+  font-size: 0.92rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 6vw, 5rem);
+  line-height: 0.95;
+  letter-spacing: -0.07em;
+}
+
+.hero p {
+  max-width: 720px;
+  margin: 18px auto 0;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.card, .player-card {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--card-strong), var(--card));
+  border-radius: 24px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.card { padding: 24px; }
+
+.form label {
+  display: block;
+  margin-bottom: 8px;
+  color: #f0f0f7;
+  font-weight: 700;
+}
+
+.url-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+}
+
+input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: rgba(8, 10, 18, 0.84);
+  color: #fff;
+  outline: none;
+}
+
+input:focus {
+  border-color: rgba(255, 77, 103, 0.86);
+  box-shadow: 0 0 0 4px rgba(255, 77, 103, 0.12);
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+button:active { transform: translateY(0); }
+
+.primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  font-weight: 800;
+  padding-inline: 22px;
+}
+
+.primary:hover { background: linear-gradient(135deg, #ff667d, #9f78ff); }
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.hint {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+code {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 1px 6px;
+}
+
+.status {
+  min-height: 48px;
+  margin-top: 18px;
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: rgba(8, 10, 18, 0.58);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.status.success { color: var(--success); }
+.status.warn { color: var(--warning); }
+.status.error { color: var(--danger); }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.player-card {
+  padding: 14px;
+  margin-top: 18px;
+}
+
+.player-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #05060a;
+}
+
+#playerSlot,
+#playerSlot iframe,
+.placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#playerSlot iframe {
+  border: 0;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--muted);
+}
+
+.placeholder strong {
+  display: block;
+  color: #fff;
+  margin-bottom: 8px;
+  font-size: 1.1rem;
+}
+
+.notes {
+  margin-top: 18px;
+  color: var(--muted);
+}
+
+.notes h2 {
+  margin: 0 0 10px;
+  color: #fff;
+}
+
+.notes p { margin: 10px 0 0; }
+
+@media (max-width: 700px) {
+  .shell { width: min(100% - 22px, 1040px); padding-top: 28px; }
+  .url-row, .time-grid { grid-template-columns: 1fr; }
+  .primary { width: 100%; }
+  .card { padding: 18px; border-radius: 20px; }
+  .player-wrap { min-height: 210px; }
+}
+    </style>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312131a'/%3E%3Cpath d='M44 20v8h-4v-4H25a8 8 0 0 0 0 16h4v4h-4a12 12 0 1 1 0-24h15v-4h4zm-9 0h4v4h-4v-4zm5 4h4v4h-4v-4zM20 36v-8h4v4h15a8 8 0 1 0 0-16h-4v-4h4a12 12 0 1 1 0 24H24v4h-4z' fill='%23fff'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="hero" aria-labelledby="title">
+        <div class="badge">No downloads - no login - official YouTube embed</div>
+        <h1 id="title">Infinite YouTube Song Looper</h1>
+        <p>
+          Paste a YouTube link, press loop, and this page will restart the video forever.
+          Add start and end times when you only want one section.
+        </p>
+      </section>
+
+      <section class="card" aria-label="Looper controls">
+        <form id="loopForm" class="form">
+          <label for="youtubeUrl">YouTube URL or video ID</label>
+          <div class="url-row">
+            <input id="youtubeUrl" name="youtubeUrl" type="text" autocomplete="off" placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ" required />
+            <button type="submit" class="primary">Loop it</button>
+          </div>
+
+          <div class="time-grid" aria-label="Optional loop points">
+            <div>
+              <label for="startTime">Start at</label>
+              <input id="startTime" name="startTime" type="text" inputmode="numeric" placeholder="0:00" />
+            </div>
+            <div>
+              <label for="endTime">End at</label>
+              <input id="endTime" name="endTime" type="text" inputmode="numeric" placeholder="leave blank" />
+            </div>
+          </div>
+
+          <p class="hint">Times can be seconds, <code>1:23</code>, <code>1h23m</code>, or <code>1:02:03</code>. YouTube timestamp links also work.</p>
+        </form>
+
+        <div id="status" class="status" role="status" aria-live="polite">Paste a link to get started.</div>
+
+        <div class="actions">
+          <button id="restartBtn" type="button">Restart loop</button>
+          <button id="copyBtn" type="button">Copy share link</button>
+          <button id="clearBtn" type="button">Clear</button>
+        </div>
+      </section>
+
+      <section class="player-card" aria-label="YouTube player">
+        <div class="player-wrap">
+          <div id="playerSlot">
+            <div class="placeholder">
+              <div>
+                <strong>Ready for a YouTube link</strong>
+                The player will appear here as soon as you press Loop it.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- <section class="notes card" aria-label="Notes">
+        <h2>What changed in this fixed version</h2>
+        <p>
+          The player now appears immediately using a normal YouTube iframe. The JavaScript API is only used as an upgrade for more precise restart and segment looping.
+        </p>
+        <p>
+          If the API is blocked by a browser extension or local-file restrictions, the app no longer gets stuck on "Player is loading." Whole-song looping still uses YouTube's built-in loop parameter.
+        </p>
+        <p>
+          Some videos still cannot be looped here because the creator, label, region, age gate, or YouTube itself may block embedding.
+        </p>
+      </section> -->
+    </main>
+
+    <!-- <noscript>This app needs JavaScript because the loop controls are JavaScript-based.</noscript> -->
+    <script>
+(function () {
+  'use strict';
+
+  const form = document.querySelector('#loopForm');
+  const urlInput = document.querySelector('#youtubeUrl');
+  const startInput = document.querySelector('#startTime');
+  const endInput = document.querySelector('#endTime');
+  const statusEl = document.querySelector('#status');
+  const restartBtn = document.querySelector('#restartBtn');
+  const copyBtn = document.querySelector('#copyBtn');
+  const clearBtn = document.querySelector('#clearBtn');
+  const playerSlot = document.querySelector('#playerSlot');
+
+  let player = null;
+  let playerReady = false;
+  let currentLoop = {
+    videoId: '',
+    startSeconds: 0,
+    endSeconds: null,
+  };
+  let intervalId = null;
+  let apiPromise = null;
+  let apiReady = Boolean(window.YT && window.YT.Player);
+  let loadVersion = 0;
+  let frameLoadTimer = null;
+
+  function setStatus(message, type = '') {
+    statusEl.textContent = message;
+    statusEl.className = `status ${type}`.trim();
+  }
+
+  function parseTime(value) {
+    if (!value || !value.trim()) return null;
+    const raw = value.trim().toLowerCase().replace(/,/g, '.');
+
+    if (/^\d+(\.\d+)?$/.test(raw)) return Number(raw);
+
+    const hmsMatch = raw.match(/^(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m)?(?:(\d+(?:\.\d+)?)s?)?$/);
+    if (hmsMatch && (hmsMatch[1] || hmsMatch[2] || hmsMatch[3])) {
+      return (Number(hmsMatch[1] || 0) * 3600) + (Number(hmsMatch[2] || 0) * 60) + Number(hmsMatch[3] || 0);
+    }
+
+    const parts = raw.split(':').map((part) => part.trim());
+    if (parts.length > 3 || parts.some((part) => !/^\d+(\.\d+)?$/.test(part))) {
+      throw new Error(`Could not understand the time "${value}".`);
+    }
+
+    return parts.reduce((total, part) => total * 60 + Number(part), 0);
+  }
+
+  function formatTime(seconds) {
+    if (seconds == null || Number.isNaN(seconds)) return '';
+    const rounded = Math.max(0, Math.floor(seconds));
+    const hrs = Math.floor(rounded / 3600);
+    const mins = Math.floor((rounded % 3600) / 60);
+    const secs = rounded % 60;
+
+    if (hrs > 0) return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function extractTimestampFromUrl(input) {
+    try {
+      const url = new URL(input.trim());
+      const timestamp = url.searchParams.get('t') || url.searchParams.get('start');
+      return timestamp ? parseTime(timestamp) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function normalizeYouTubeHost(hostname) {
+    return hostname
+      .toLowerCase()
+      .replace(/^www\./, '')
+      .replace(/^m\./, '');
+  }
+
+  function extractVideoId(input) {
+    const value = input.trim();
+    if (!value) throw new Error('Paste a YouTube URL or video ID first.');
+
+    if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
+
+    let url;
+    try {
+      url = new URL(value);
+    } catch {
+      const watchMatch = value.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+      if (watchMatch) return watchMatch[1];
+
+      const looseMatch = value.match(/(?:youtu\.be\/|embed\/|shorts\/|live\/|v\/)([a-zA-Z0-9_-]{11})/);
+      if (looseMatch) return looseMatch[1];
+
+      throw new Error('That does not look like a valid YouTube link or video ID.');
+    }
+
+    const host = normalizeYouTubeHost(url.hostname);
+
+    if (host === 'youtu.be') {
+      const id = url.pathname.split('/').filter(Boolean)[0];
+      if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+    }
+
+    if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+      if (url.pathname === '/attribution_link') {
+        const nested = url.searchParams.get('u');
+        if (nested) return extractVideoId(new URL(nested, 'https://www.youtube.com').toString());
+      }
+
+      const fromQuery = url.searchParams.get('v');
+      if (fromQuery && /^[a-zA-Z0-9_-]{11}$/.test(fromQuery)) return fromQuery;
+
+      const pathParts = url.pathname.split('/').filter(Boolean);
+      const knownPath = ['embed', 'shorts', 'live', 'v'].includes(pathParts[0]);
+      if (knownPath && pathParts[1] && /^[a-zA-Z0-9_-]{11}$/.test(pathParts[1])) return pathParts[1];
+    }
+
+    throw new Error('I could not find an 11-character YouTube video ID in that link.');
+  }
+
+  function readLoopFromInputs() {
+    const videoId = extractVideoId(urlInput.value);
+    const startSeconds = parseTime(startInput.value) ?? extractTimestampFromUrl(urlInput.value) ?? 0;
+    const endSeconds = parseTime(endInput.value);
+
+    if (startSeconds < 0 || (endSeconds != null && endSeconds < 0)) {
+      throw new Error('Start and end times cannot be negative.');
+    }
+
+    if (endSeconds != null && endSeconds <= startSeconds) {
+      throw new Error('The end time must be after the start time.');
+    }
+
+    return { videoId, startSeconds, endSeconds };
+  }
+
+  function buildShareUrl(loop = currentLoop) {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('v', loop.videoId);
+    if (loop.startSeconds) url.searchParams.set('start', String(loop.startSeconds));
+    if (loop.endSeconds != null) url.searchParams.set('end', String(loop.endSeconds));
+    return url.toString();
+  }
+
+  function updateAddressBar(loop = currentLoop) {
+    if (!loop.videoId) return;
+    try {
+      window.history.replaceState(null, '', buildShareUrl(loop));
+    } catch {
+      // Some local-file or sandboxed previews do not allow history updates.
+    }
+  }
+
+  function rememberLoop(loop = currentLoop) {
+    try {
+      localStorage.setItem('ytLoop:last', JSON.stringify(loop));
+    } catch {
+      // Storage can be disabled in private windows or locked-down browsers.
+    }
+  }
+
+  function getLastLoop() {
+    try {
+      return localStorage.getItem('ytLoop:last');
+    } catch {
+      return null;
+    }
+  }
+
+  function clearLastLoop() {
+    try {
+      localStorage.removeItem('ytLoop:last');
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  function buildEmbedUrl(loop = currentLoop) {
+    const url = new URL(`https://www.youtube.com/embed/${encodeURIComponent(loop.videoId)}`);
+    url.searchParams.set('autoplay', '1');
+    url.searchParams.set('playsinline', '1');
+    url.searchParams.set('rel', '0');
+    url.searchParams.set('loop', '1');
+    url.searchParams.set('playlist', loop.videoId);
+    url.searchParams.set('enablejsapi', '1');
+
+    if (loop.startSeconds) url.searchParams.set('start', String(Math.max(0, Math.floor(loop.startSeconds))));
+    if (loop.endSeconds != null) url.searchParams.set('end', String(Math.max(1, Math.floor(loop.endSeconds))));
+
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      url.searchParams.set('origin', window.location.origin);
+      url.searchParams.set('widget_referrer', window.location.href);
+    }
+
+    return url.toString();
+  }
+
+  function isLocalFilePage() {
+    return window.location.protocol === 'file:';
+  }
+
+  function stopEndWatcher() {
+    if (intervalId) window.clearInterval(intervalId);
+    intervalId = null;
+  }
+
+  function stopFrameLoadTimer() {
+    if (frameLoadTimer) window.clearTimeout(frameLoadTimer);
+    frameLoadTimer = null;
+  }
+
+  function destroyPlayerHandle() {
+    stopEndWatcher();
+    playerReady = false;
+    if (player && typeof player.destroy === 'function') {
+      try {
+        player.destroy();
+      } catch {
+        // Destroy can fail if the iframe was already replaced.
+      }
+    }
+    player = null;
+  }
+
+  function renderImmediateIframe(loop, version) {
+    stopFrameLoadTimer();
+    const iframe = document.createElement('iframe');
+    iframe.id = 'youtubeFrame';
+    iframe.title = 'YouTube video player';
+    iframe.src = buildEmbedUrl(loop);
+    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+
+    iframe.addEventListener('load', () => {
+      if (version !== loadVersion) return;
+      stopFrameLoadTimer();
+      const humanStart = formatTime(loop.startSeconds);
+      const humanEnd = loop.endSeconds == null ? 'the end' : formatTime(loop.endSeconds);
+      setStatus(`Player loaded. Looping ${loop.videoId} from ${humanStart} to ${humanEnd}. If autoplay is blocked, press play in the video.`, 'success');
+    });
+
+    playerSlot.replaceChildren(iframe);
+
+    frameLoadTimer = window.setTimeout(() => {
+      if (version !== loadVersion) return;
+      setStatus('The YouTube frame is taking longer than expected. Try disabling ad/tracker blockers for this page, open the file in Chrome/Edge, or publish it to GitHub Pages/Netlify instead of opening it as a local file.', 'warn');
+    }, 8000);
+  }
+
+  function ensureYouTubeApi() {
+    if (window.YT && window.YT.Player) {
+      apiReady = true;
+      return Promise.resolve();
+    }
+
+    if (apiPromise) return apiPromise;
+
+    apiPromise = new Promise((resolve, reject) => {
+      const existingScript = document.querySelector('script[data-youtube-iframe-api="true"]');
+      let settled = false;
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        apiReady = true;
+        resolve();
+      };
+
+      const fail = () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('YouTube IFrame API did not respond.'));
+      };
+
+      window.onYouTubeIframeAPIReady = finish;
+
+      if (!existingScript) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        tag.dataset.youtubeIframeApi = 'true';
+        tag.onerror = fail;
+        document.head.appendChild(tag);
+      }
+
+      window.setTimeout(() => {
+        if (window.YT && window.YT.Player) {
+          finish();
+        } else {
+          fail();
+        }
+      }, 8000);
+    }).catch((error) => {
+      apiPromise = null;
+      throw error;
+    });
+
+    return apiPromise;
+  }
+
+  function startEndWatcher() {
+    stopEndWatcher();
+    if (currentLoop.endSeconds == null) return;
+
+    intervalId = window.setInterval(() => {
+      if (!playerReady || !player || typeof player.getCurrentTime !== 'function') return;
+      const state = player.getPlayerState();
+      if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) return;
+      const current = player.getCurrentTime();
+      if (current >= currentLoop.endSeconds - 0.08) {
+        player.seekTo(currentLoop.startSeconds || 0, true);
+        player.playVideo();
+      }
+    }, 180);
+  }
+
+  function restartLoop() {
+    if (!currentLoop.videoId) return;
+
+    if (playerReady && player && typeof player.seekTo === 'function') {
+      player.seekTo(currentLoop.startSeconds || 0, true);
+      player.playVideo();
+      startEndWatcher();
+      return;
+    }
+
+    const iframe = document.querySelector('#youtubeFrame');
+    if (iframe) {
+      iframe.src = buildEmbedUrl(currentLoop);
+      setStatus('Restarted the embedded player. If autoplay is blocked, press play in the video.', 'success');
+    }
+  }
+
+  function attachApiToCurrentFrame(version) {
+    if (version !== loadVersion) return;
+    if (!window.YT || !window.YT.Player) return;
+
+    const iframe = document.querySelector('#youtubeFrame');
+    if (!iframe) return;
+
+    playerReady = false;
+    player = new YT.Player('youtubeFrame', {
+      events: {
+        onReady: () => {
+          if (version !== loadVersion) return;
+          playerReady = true;
+          startEndWatcher();
+        },
+        onStateChange: (event) => {
+          if (version !== loadVersion || !currentLoop.videoId) return;
+          if (event.data === YT.PlayerState.ENDED) {
+            restartLoop();
+          }
+          if (event.data === YT.PlayerState.PLAYING) {
+            startEndWatcher();
+          }
+        },
+        onError: (event) => {
+          if (version !== loadVersion) return;
+          const messages = {
+            2: 'Invalid video ID. Check the link and try again.',
+            5: 'This video cannot be played in the HTML5 player.',
+            100: 'The video is unavailable, removed, or private.',
+            101: 'The owner does not allow this video to be embedded.',
+            150: 'The owner does not allow this video to be embedded.',
+            153: 'Video player configuration error (153). This usually means YouTube did not receive a valid referrer/client identity. Open this page through localhost or HTTPS (not file://), then try again.',
+          };
+          setStatus(messages[event.data] || `YouTube returned error ${event.data}.`, 'error');
+          stopEndWatcher();
+        },
+      },
+    });
+  }
+
+  function loadLoop(loop) {
+    loadVersion += 1;
+    const version = loadVersion;
+    currentLoop = loop;
+    updateAddressBar(loop);
+    rememberLoop(loop);
+    destroyPlayerHandle();
+
+    const humanStart = formatTime(loop.startSeconds);
+    const humanEnd = loop.endSeconds == null ? 'the end' : formatTime(loop.endSeconds);
+    const loadingPrefix = isLocalFilePage()
+      ? 'Loading player from a local file. If YouTube shows error 153, run this HTML via localhost or HTTPS so a valid referrer can be sent.'
+      : 'Loading embedded player';
+    setStatus(`${loadingPrefix} for ${loop.videoId} from ${humanStart} to ${humanEnd}.`, 'warn');
+    renderImmediateIframe(loop, version);
+
+    ensureYouTubeApi()
+      .then(() => attachApiToCurrentFrame(version))
+      .catch(() => {
+        if (version !== loadVersion) return;
+        if (loop.endSeconds != null) {
+          setStatus('The player is visible, but YouTube API control was blocked or timed out. Whole-video looping usually still works; exact start/end segment looping may need the page hosted on HTTPS or an ad/tracker blocker disabled.', 'warn');
+        }
+      });
+  }
+
+  function hydrateFromUrlOrStorage() {
+    const params = new URLSearchParams(window.location.search);
+    const videoId = params.get('v');
+    const start = params.get('start');
+    const end = params.get('end');
+
+    if (videoId) {
+      urlInput.value = videoId;
+      startInput.value = start ? formatTime(Number(start)) : '';
+      endInput.value = end ? formatTime(Number(end)) : '';
+      try {
+        loadLoop(readLoopFromInputs());
+      } catch (error) {
+        setStatus(error.message, 'error');
+      }
+      return;
+    }
+
+    const last = getLastLoop();
+    if (!last) return;
+
+    try {
+      const saved = JSON.parse(last);
+      if (saved.videoId) {
+        urlInput.value = saved.videoId;
+        startInput.value = saved.startSeconds ? formatTime(saved.startSeconds) : '';
+        endInput.value = saved.endSeconds != null ? formatTime(saved.endSeconds) : '';
+        setStatus('Loaded your last loop. Press "Loop it" to start.', 'warn');
+      }
+    } catch {
+      clearLastLoop();
+    }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      loadLoop(readLoopFromInputs());
+    } catch (error) {
+      setStatus(error.message, 'error');
+    }
+  });
+
+  restartBtn.addEventListener('click', () => {
+    if (!currentLoop.videoId) {
+      setStatus('Start a loop first.', 'warn');
+      return;
+    }
+    restartLoop();
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    if (!currentLoop.videoId) {
+      setStatus('Start a loop first, then copy the link.', 'warn');
+      return;
+    }
+    const shareUrl = buildShareUrl();
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setStatus('Share link copied to your clipboard.', 'success');
+    } catch {
+      window.prompt('Copy this link:', shareUrl);
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    loadVersion += 1;
+    stopFrameLoadTimer();
+    destroyPlayerHandle();
+    urlInput.value = '';
+    startInput.value = '';
+    endInput.value = '';
+    currentLoop = { videoId: '', startSeconds: 0, endSeconds: null };
+    clearLastLoop();
+    try {
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      // Ignore history failures.
+    }
+    playerSlot.innerHTML = '<div class="placeholder"><div><strong>Ready for a YouTube link</strong>The player will appear here as soon as you press Loop it.</div></div>';
+    setStatus('Cleared. Paste a link to get started.');
+    urlInput.focus();
+  });
+
+  hydrateFromUrlOrStorage();
+})();
+    </script>
+  </body>
+</html>
